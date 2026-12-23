@@ -96,7 +96,7 @@ const TICKER=["gdp","unemp","cpi","corecpi","baserate","ktb3","usdkrw","exports"
 const COLORS=["#14b8a6","#60a5fa","#f59e0b","#f87171","#a78bfa","#fb923c","#34d399","#f472b6"];
 const RANGES=[["1Y",1],["2Y",2],["5Y",5],["10Y",10],["Max",0]];
 const INFO={},charts={},picked=[];
-let DATA={},dlgChart;
+let DATA={},UPDATED="",dlgChart;
 const $=id=>document.getElementById(id);
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
 const nf=(v,d)=>v.toLocaleString("ko-KR",{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -154,7 +154,7 @@ function card(id){
   const [date,v]=m.points.at(-1),ch=change(id),val=el("span","val",fmt(id,v));val.style.color=INFO[id].color;
   const cmp=el("button","cmp","⊕ 비교");cmp.dataset.id=id;cmp.onclick=()=>pick(id);
   head.append(val,el("span","chg "+ch.cls,ch.text),cmp);
-  c.append(el("div","meta",`${desc} · ${when(date,m.freq)}${m.stale?" · ⚠ 갱신 실패, 이전 자료":""}`));
+  c.append(el("div","meta",`${desc} · ${when(date,m.freq)}${m.stale?" · ⚠ 갱신 실패, 이전 자료":m.fetched&&m.fetched!==UPDATED?` · ${m.fetched} 수집`:""}`));
   const r=el("div","ranges");ranges(r,y=>draw(id,y));c.append(r);
   const box=el("div","chart"),cv=el("canvas");cv.id="c-"+id;cv.setAttribute("role","img");cv.setAttribute("aria-label",name+" 추이 그래프");box.append(cv);c.append(box);
   const d=el("div","box");d.append(el("h4","","정의"),el("p","",def));c.append(d);
@@ -207,7 +207,7 @@ let n=0;
 SECTIONS.forEach(([,list])=>list.forEach(a=>{INFO[a[0]]=a;a.color=COLORS[n++%COLORS.length]}));
 const embedded=$("embedded").textContent.trim();
 (embedded?Promise.resolve(embedded).then(JSON.parse):fetch("data.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw 0;return r.json()})).then(j=>{
-  DATA=j.metrics;
+  DATA=j.metrics;UPDATED=j.updated.slice(0,10);
   const have=Object.keys(INFO).filter(i=>DATA[i]?.points?.length);
   Object.keys(DATA).forEach(i=>{if(!DATA[i].points?.length)delete DATA[i]});
   const s=$("status");s.textContent=`${n}개 핵심 지표 · `;
