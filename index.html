@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>한국 경제 대시보드</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0b0f1a;color:#e5e9f0;font-family:-apple-system,BlinkMacSystemFont,"Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all}
+header{padding:32px;background:linear-gradient(135deg,#0d1526,#0b1a45);display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+h1{font-size:23px}.sub{color:#8a93a8;font-size:13px;margin-top:6px}.sub b{color:#22c55e;font-weight:400}
+.pill{background:#1b2436;border-radius:20px;padding:7px 14px;font-size:12px;color:#8a93a8}
+#ticker{display:flex;overflow-x:auto;background:#141a2a;border-block:1px solid #222a3d}
+.tick{padding:13px 22px;border-right:1px solid #222a3d;white-space:nowrap;cursor:pointer}
+.tick small{display:block;color:#8a93a8;font-size:11px}.tick strong{display:block;font-size:16px;margin:5px 0 3px}.tick span{font-size:11px}
+main{max-width:1440px;margin:auto;padding:8px 24px 100px}
+h2{font-size:12px;letter-spacing:.1em;color:#6b748a;border-bottom:1px solid #222a3d;padding:24px 0 12px;margin-bottom:20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:18px}
+.card{background:#141a2a;border:1px solid #222a3d;border-radius:12px;padding:20px;min-width:0;scroll-margin:12px}
+.head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.dot{width:8px;height:8px;border-radius:50%}
+.name{font-weight:600}.val{font-size:21px;font-weight:700}.chg{font-size:12px}
+.meta{font-size:12px;color:#8a93a8;margin:10px 0 14px}
+.up{color:#f87171}.down{color:#60a5fa}.flat{color:#8a93a8}
+button{background:transparent;color:#8a93a8;border:1px solid #2b344a;border-radius:6px;padding:5px 11px;font-size:12px;cursor:pointer}
+button.on{background:#3b82f6;border-color:#3b82f6;color:#fff}
+.cmp{margin-left:auto}
+.ranges{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.chart{height:200px;position:relative}
+.box{background:#1a2234;border-left:2px solid #2b344a;border-radius:0 6px 6px 0;padding:12px 14px;margin-top:10px;font-size:12.5px;line-height:1.7;color:#8a93a8}
+.box h4{font-size:11px;margin-bottom:6px;color:#5b657c}
+.box.read{border-color:#3b82f6}.box.read h4{color:#3b82f6}
+.box.news{border-color:#f59e0b}.box.news h4{color:#f59e0b}
+.box a{color:#9fb4d9;text-decoration:none}.box li{list-style:none;margin-bottom:5px}
+.empty{color:#6b748a;font-size:13px;padding:40px 0;text-align:center}
+#bar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#1b2436;border:1px solid #3b82f6;border-radius:24px;padding:10px 18px;font-size:13px;display:none;white-space:nowrap}
+dialog{margin:auto;width:min(1000px,94vw);background:#141a2a;color:#e5e9f0;border:1px solid #2b344a;border-radius:12px;padding:22px}
+dialog::backdrop{background:#000a}
+footer{text-align:center;color:#5b657c;font-size:12px;padding:30px}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>KR&nbsp; 한국 경제 대시보드</h1><div class="sub" id="status">불러오는 중…</div></div>
+  <div class="pill">● 평일 매일 자동 갱신</div>
+</header>
+<div id="ticker"></div>
+<main id="main"></main>
+<div id="bar"></div>
+<dialog id="dlg">
+  <div class="head"><strong id="dlgTitle"></strong><button class="cmp" id="dlgClose">닫기</button></div>
+  <div class="ranges" id="dlgRanges" style="margin-top:14px"></div>
+  <div class="chart" style="height:380px"><canvas id="dlgCanvas"></canvas></div>
+  <p class="meta">두 지표는 왼쪽·오른쪽 축을 따로 씁니다. 함께 움직인다고 해서 인과관계가 있는 것은 아닙니다.</p>
+</dialog>
+<script type="application/json" id="embedded"></script>
+<footer>출처: 한국은행 경제통계시스템(ECOS), 국가데이터처 국가통계포털(KOSIS) · 뉴스: Google 뉴스 검색</footer>
+<script>
+// id, 이름, 설명, 단위, 형식, 정의, 오를 때, 내릴 때
+const SECTIONS=[
+["성장·고용",[
+["gdp","실질 GDP 성장률","전기 대비 · 계절조정 · 분기","%","sign","물가 변동을 뺀 국내총생산이 직전 분기보다 얼마나 늘었는지를 보여줍니다.","경제가 커지고 생산과 소득이 늘어납니다.","성장이 둔화합니다. 마이너스면 경제 규모가 줄었다는 뜻입니다."],
+["unemp","실업률","15세 이상 · 계절조정 · 월","%","num","일할 뜻이 있고 구직 활동을 했지만 일자리가 없는 사람의 비율입니다.","고용 사정이 나빠졌다는 신호입니다.","일자리를 구하기 쉬워졌다는 신호이지만, 구직 단념자가 늘어도 내려갈 수 있습니다."],
+["youth","청년실업률","15~29세 · 원계열 · 월 · KOSIS","%","num","15~29세 경제활동인구 가운데 실업자의 비율입니다. 계절 영향이 커서 전년 같은 달과 비교하는 것이 좋습니다.","청년 취업문이 좁아졌을 수 있습니다.","청년 고용이 나아졌을 수 있습니다."],
+["jobs","취업자 증감","전년 동월 대비 · 천 명 · 월","천명","sign","취업자 수가 1년 전보다 얼마나 늘거나 줄었는지를 보여줍니다.","고용이 빠르게 늘고 있습니다.","고용 증가세가 약해집니다. 마이너스면 일자리가 줄었습니다."]]],
+["물가",[
+["cpi","소비자물가 상승률","전년 동월 대비 · 월","%","sign","가계가 사는 상품과 서비스 가격이 1년 전보다 얼마나 올랐는지 나타냅니다. 한국은행의 물가안정목표는 2%입니다.","실질 구매력이 줄고 금리 인상 압력이 커집니다.","물가 압력이 완화됩니다."],
+["corecpi","근원물가 상승률","식료품·에너지 제외 · 전년 동월 대비","%","sign","변동이 큰 식료품과 에너지를 뺀 물가로, 기조적 흐름을 봅니다.","수요나 임금발 물가 압력이 쌓이고 있을 수 있습니다.","기조적 물가 압력이 약해집니다."],
+["ppi","생산자물가 상승률","전년 동월 대비 · 월","%","sign","국내 생산자가 출하하는 상품과 서비스의 가격 변동입니다. 시차를 두고 소비자물가에 영향을 줍니다.","원가 부담이 커집니다.","원가 부담이 줄어듭니다."]]],
+["통화·금리·환율",[
+["baserate","기준금리","한국은행 · 일","%","rate","금융통화위원회가 정하는 정책금리로, 시중 금리의 기준입니다.","대출 이자가 늘고 소비·투자가 식습니다.","돈 빌리기가 쉬워져 경기를 부양합니다."],
+["ktb3","국고채 3년 금리","시장금리 · 일","%","rate","시장의 통화정책 기대를 잘 반영하는 대표 금리입니다.","금리 인상 기대나 물가 우려가 커졌습니다.","금리 인하 기대나 경기 우려가 커졌습니다."],
+["ktb10","국고채 10년 금리","시장금리 · 일","%","rate","장기 성장과 물가 전망이 담긴 금리입니다.","장기 자금 조달 비용이 늘어납니다.","장기 조달 비용이 줄지만 성장 전망 약화일 수도 있습니다."],
+["usdkrw","원/달러 환율","매매기준율 · 일","원","price","1달러를 사는 데 필요한 원화입니다.","원화 가치가 떨어집니다. 수입 물가에 부담이 됩니다.","원화 가치가 오릅니다. 수출기업의 원화 환산 수익은 줄 수 있습니다."]]],
+["생산·소비·투자",[
+["iip","전산업생산","전월 대비 · 계절조정 · 농림어업 제외","%","sign","광공업·서비스업·건설업 등의 생산 활동을 합친 지표입니다.","생산 활동이 늘었습니다.","생산 활동이 줄었습니다."],
+["retail","소매판매","전월 대비 · 계절조정 · 불변가격","%","sign","물가 영향을 뺀 소비재 판매량의 변화입니다.","가계 소비가 살아납니다.","가계가 지갑을 닫고 있습니다."],
+["facility","설비투자","전월 대비 · 계절조정","%","sign","기업의 기계류·운송장비 투자 흐름입니다. 월별 변동이 큽니다.","기업이 생산능력을 늘립니다.","투자를 미루고 있습니다."],
+["leading","선행지수 순환변동치","2020=100 · 월","","num","앞으로의 경기 방향을 가늠하는 지표입니다. 100은 추세 수준입니다.","향후 경기 개선 신호입니다.","향후 경기 둔화 신호입니다."]]],
+["대외거래",[
+["exports","수출 증감률","전년 동월 대비 · 통관 · 달러 기준","%","sign","통관 기준 수출금액이 1년 전보다 얼마나 변했는지 보여줍니다.","해외 수요가 강합니다.","수출이 둔화합니다."],
+["trade","무역수지","수출−수입 · 통관 · 억 달러","억달러","sign","통관 기준 수출액에서 수입액을 뺀 값입니다.","흑자가 늘거나 적자가 줄었습니다.","흑자가 줄거나 적자가 늘었습니다."],
+["current","경상수지","억 달러 · 월","억달러","sign","상품·서비스·배당·이자 등 대외 거래를 모두 합친 수지입니다.","해외에서 벌어들이는 돈이 늘었습니다.","벌어들이는 돈이 줄었습니다."]]],
+["주택·가계부채",[
+["housing","주택 착공","전국 · 호 · 월 · KOSIS","호","int","실제로 공사를 시작한 주택 수입니다. 월별 변동이 큽니다.","건설 경기와 향후 공급이 늘어납니다.","향후 입주 물량 감소로 이어질 수 있습니다."],
+["credit","가계신용","잔액 · 조 원 · 분기","조원","int","가계대출과 카드 외상 등 판매신용을 합친 가계 빚입니다.","가계 부채 부담이 커집니다.","부채가 줄고 있습니다."]]],
+["경제심리",[
+["ccsi","소비자심리지수","CCSI · 월","","num","100보다 크면 장기 평균보다 낙관적, 작으면 비관적입니다.","소비 심리가 나아집니다.","가계의 불안이 커집니다."],
+["cbsi","기업심리지수","CBSI 실적 · 전산업 · 월","","num","기업이 느끼는 경기를 종합한 지수입니다. 100이 장기 평균입니다.","기업 체감경기가 좋아집니다.","기업 체감경기가 나빠집니다."]]],
+["주식시장",[
+["kospi","코스피","종가 · 일","","price","유가증권시장 전체 흐름을 보여주는 지수입니다.","기업 이익과 경기에 대한 기대가 큽니다.","위험 회피 심리나 실적 우려가 커졌습니다."],
+["kosdaq","코스닥","종가 · 일","","price","기술·성장주 비중이 큰 코스닥시장 지수입니다.","성장주 투자심리가 강합니다.","위험 회피 심리가 커졌습니다."]]]];
+const TICKER=["gdp","unemp","cpi","corecpi","baserate","ktb3","usdkrw","exports","kospi","kosdaq"];
+const COLORS=["#14b8a6","#60a5fa","#f59e0b","#f87171","#a78bfa","#fb923c","#34d399","#f472b6"];
+const RANGES=[["1Y",1],["2Y",2],["5Y",5],["10Y",10],["Max",0]];
+const INFO={},charts={},picked=[];
+let DATA={},dlgChart;
+const $=id=>document.getElementById(id);
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+const nf=(v,d)=>v.toLocaleString("ko-KR",{minimumFractionDigits:d,maximumFractionDigits:d});
+function fmt(id,v){
+  const [, , , unit,type]=INFO[id];
+  const d=type==="int"?0:type==="rate"?(id==="baserate"?2:3):type==="price"?(id.startsWith("ko")?2:1):1;
+  const s=(type==="sign"&&v>0?"+":"")+nf(v,d);
+  return s+(["%","원","호"].includes(unit)?unit:unit?" "+unit:"");
+}
+function when(date,freq){
+  const [y,m,d]=date.split("-").map(Number);
+  return freq==="Q"?`${y}년 ${(m+2)/3}분기`:freq==="M"?`${y}년 ${m}월`:`${y}.${m}.${d}`;
+}
+// 기준금리는 '마지막으로 바뀐 값'과 비교
+function prevIndex(id,p){
+  let i=p.length-2;
+  if(id==="baserate")while(i>0&&p[i][1]===p.at(-1)[1])i--;
+  return i;
+}
+function change(id){
+  const {points:p,freq}=DATA[id],i=prevIndex(id,p);
+  if(i<0)return {cls:"flat",text:"—",prev:null};
+  const a=p.at(-1)[1],b=p[i][1];
+  return {cls:a>b?"up":a<b?"down":"flat",text:(a>b?"▲":a<b?"▼":"→")+" 이전 "+fmt(id,b),prev:p[i],freq};
+}
+function slice(p,years){
+  if(!years)return p;
+  const c=new Date(p.at(-1)[0]);c.setFullYear(c.getFullYear()-years);
+  const k=c.toISOString().slice(0,10);return p.filter(x=>x[0]>=k);
+}
+function ranges(box,onPick){
+  RANGES.forEach(([label,y])=>{
+    const b=el("button",y===5?"on":"",label);
+    b.onclick=()=>{[...box.children].forEach(c=>c.classList.toggle("on",c===b));onPick(y)};
+    box.append(b);
+  });
+}
+const axis={ticks:{color:"#6b748a",font:{size:11},maxTicksLimit:6},grid:{color:"#1f2739"}};
+function draw(id,years){
+  const {points,freq}=DATA[id],p=slice(points,years),color=INFO[id].color;
+  const bar=["jobs","trade","current","gdp","iip","retail","facility"].includes(id)&&p.length<=130;
+  charts[id]?.destroy();
+  charts[id]=new Chart($("c-"+id),{type:bar?"bar":"line",
+    data:{labels:p.map(x=>when(x[0],freq)),datasets:[{data:p.map(x=>x[1]),borderColor:color,backgroundColor:bar?color:color+"22",fill:!bar,borderWidth:bar?0:1.6,pointRadius:0,tension:id==="baserate"?0:.2,stepped:id==="baserate"}]},
+    options:{maintainAspectRatio:false,animation:false,interaction:{mode:"index",intersect:false},
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>fmt(id,c.parsed.y)}}},
+      scales:{x:{...axis,grid:{display:false}},y:axis}}});
+}
+function card(id){
+  const [,name,desc,,,def,up,down]=INFO[id],m=DATA[id];
+  const c=el("article","card");c.id="card-"+id;
+  const head=el("div","head"),dot=el("span","dot");dot.style.background=INFO[id].color;
+  head.append(dot,el("span","name",name));c.append(head);
+  if(!m){c.append(el("div","empty","아직 데이터가 없습니다."));return c}
+  const [date,v]=m.points.at(-1),ch=change(id),val=el("span","val",fmt(id,v));val.style.color=INFO[id].color;
+  const cmp=el("button","cmp","⊕ 비교");cmp.dataset.id=id;cmp.onclick=()=>pick(id);
+  head.append(val,el("span","chg "+ch.cls,ch.text),cmp);
+  c.append(el("div","meta",`${desc} · ${when(date,m.freq)}${m.stale?" · ⚠ 갱신 실패, 이전 자료":""}`));
+  const r=el("div","ranges");ranges(r,y=>draw(id,y));c.append(r);
+  const box=el("div","chart"),cv=el("canvas");cv.id="c-"+id;cv.setAttribute("role","img");cv.setAttribute("aria-label",name+" 추이 그래프");box.append(cv);c.append(box);
+  const d=el("div","box");d.append(el("h4","","정의"),el("p","",def),el("p","","▲ 오를 때: "+up),el("p","","▼ 내릴 때: "+down));c.append(d);
+  const last=m.points.slice(-({D:250,M:12,Q:4}[m.freq])).map(x=>x[1]);
+  let text=`${when(date,m.freq)}: ${fmt(id,v)}`;
+  if(ch.prev)text+=`, ${when(ch.prev[0],m.freq)} ${fmt(id,ch.prev[1])}에서 ${ch.cls==="up"?"상승":ch.cls==="down"?"하락":"변동 없음"}.`;
+  const span={D:"약 1년",M:"12개월",Q:"4개 분기"}[m.freq];
+  if(id!=="baserate"){if(v===Math.max(...last))text+=` 최근 ${span} 중 가장 높습니다.`;else if(v===Math.min(...last))text+=` 최근 ${span} 중 가장 낮습니다.`}
+  const rd=el("div","box read");rd.append(el("h4","","최신 수치"),el("p","",text));c.append(rd);
+  if(m.news?.length){
+    const n=el("div","box news"),ul=el("ul");n.append(el("h4","","관련 뉴스"),ul);
+    m.news.filter(x=>/^https:\/\//.test(x.url)).forEach(x=>{
+      const li=el("li"),a=el("a","",`${x.title} (${x.date}) ↗`);a.href=x.url;a.target="_blank";a.rel="noopener noreferrer";li.append(a);ul.append(li)});
+    c.append(n);
+  }
+  return c;
+}
+function pick(id){
+  const i=picked.indexOf(id);
+  i>=0?picked.splice(i,1):picked.push(id);
+  document.querySelectorAll(".cmp[data-id]").forEach(b=>b.classList.toggle("on",picked.includes(b.dataset.id)));
+  $("bar").style.display=picked.length===1?"block":"none";
+  if(picked.length===1)$("bar").textContent=`${INFO[picked[0]][1]} 선택됨 — 비교할 지표를 하나 더 고르세요`;
+  if(picked.length===2)openCompare();
+}
+function openCompare(){
+  const ids=[...picked];
+  $("dlgTitle").textContent=ids.map(i=>INFO[i][1]).join("  vs  ");
+  $("dlgRanges").replaceChildren();ranges($("dlgRanges"),y=>overlay(ids,y));
+  $("dlg").showModal();overlay(ids,5);
+}
+function overlay(ids,years){
+  const end=Math.max(...ids.map(i=>Date.parse(DATA[i].points.at(-1)[0])));
+  const first=Math.max(...ids.map(i=>Date.parse(DATA[i].points[0][0]))); // 두 자료가 모두 있는 구간부터
+  let start=first;if(years){const c=new Date(end);c.setFullYear(c.getFullYear()-years);start=Math.max(first,+c)}
+  const ym=t=>{const d=new Date(t);return `${d.getUTCFullYear()}.${d.getUTCMonth()+1}`};
+  dlgChart?.destroy();
+  dlgChart=new Chart($("dlgCanvas"),{type:"line",
+    data:{datasets:ids.map((id,n)=>({label:INFO[id][1],yAxisID:n?"y1":"y",borderColor:n?"#f59e0b":"#3b82f6",backgroundColor:n?"#f59e0b":"#3b82f6",borderWidth:1.7,pointRadius:0,
+      data:DATA[id].points.map(p=>({x:Date.parse(p[0]),y:p[1]})).filter(p=>p.x>=start)}))},
+    options:{maintainAspectRatio:false,animation:false,interaction:{mode:"nearest",axis:"x",intersect:false},
+      plugins:{legend:{labels:{color:"#c5ccda"}},tooltip:{callbacks:{title:i=>when(new Date(i[0].parsed.x).toISOString().slice(0,10),DATA[ids[i[0].datasetIndex]].freq),label:c=>`${c.dataset.label}: ${fmt(ids[c.datasetIndex],c.parsed.y)}`}}},
+      scales:{x:{type:"linear",min:start,max:end,ticks:{color:"#6b748a",maxTicksLimit:8,callback:ym},grid:{display:false}},
+        y:axis,y1:{...axis,position:"right",grid:{display:false}}}}});
+}
+$("dlgClose").onclick=()=>$("dlg").close();
+$("dlg").addEventListener("close",()=>[...picked].forEach(pick));
+
+let n=0;
+SECTIONS.forEach(([,list])=>list.forEach(a=>{INFO[a[0]]=a;a.color=COLORS[n++%COLORS.length]}));
+const embedded=$("embedded").textContent.trim();
+(embedded?Promise.resolve(embedded).then(JSON.parse):fetch("data.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw 0;return r.json()})).then(j=>{
+  DATA=j.metrics;
+  const have=Object.keys(INFO).filter(i=>DATA[i]?.points?.length);
+  Object.keys(DATA).forEach(i=>{if(!DATA[i].points?.length)delete DATA[i]});
+  const s=$("status");s.textContent=`${n}개 핵심 지표 · `;
+  s.append(el("b","",`${have.filter(i=>!DATA[i].stale).length}/${n} 갱신 · ${j.updated.slice(0,16).replace("T"," ")} KST`));
+}).catch(()=>{$("status").textContent="data.json 이 없습니다. README의 안내에 따라 데이터 갱신을 먼저 실행하세요."}).finally(()=>{
+  SECTIONS.forEach(([title,list])=>{
+    const g=el("div","grid");$("main").append(el("h2","",title),g);
+    list.forEach(a=>g.append(card(a[0])));
+  });
+  Object.keys(DATA).forEach(id=>{if(INFO[id])draw(id,5)});
+  TICKER.filter(i=>DATA[i]).forEach(id=>{
+    const m=DATA[id],ch=change(id),t=el("div","tick");
+    t.append(el("small","",INFO[id][1]),el("strong","",fmt(id,m.points.at(-1)[1])),el("span",ch.cls,when(m.points.at(-1)[0],m.freq)+" · "+ch.text));
+    t.onclick=()=>$("card-"+id).scrollIntoView({behavior:"smooth"});
+    $("ticker").append(t);
+  });
+});
+</script>
+</body>
+</html>
