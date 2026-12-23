@@ -5,44 +5,49 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>한국 경제 대시보드</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>try{if(localStorage.getItem("theme")==="light")document.documentElement.dataset.theme="light"}catch(e){}</script>
 <style>
+:root{color-scheme:dark;--bg:#0b0f1a;--card:#141a2a;--line:#222a3d;--text:#e5e9f0;--muted:#8a93a8;--dim:#7a849b;--box:#1a2234;--edge:#2b344a;--pill:#1b2436;--link:#9fb4d9;--up:#f87171;--down:#60a5fa;--ok:#22c55e;--warn:#f59e0b;--grid:#1f2739;--head:linear-gradient(135deg,#0d1526,#0b1a45)}
+:root[data-theme=light]{color-scheme:light;--bg:#f4f6fa;--card:#fff;--line:#dde2ec;--text:#182033;--muted:#55607a;--dim:#667085;--box:#f3f5f9;--edge:#c9d0de;--pill:#e8edf7;--link:#1f4e9e;--up:#d92d20;--down:#1d5fd1;--ok:#15803d;--warn:#b45309;--grid:#e6eaf1;--head:linear-gradient(135deg,#fff,#dfe8fb)}
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:#0b0f1a;color:#e5e9f0;font-family:-apple-system,BlinkMacSystemFont,"Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all}
-header{padding:32px;background:linear-gradient(135deg,#0d1526,#0b1a45);display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
-h1{font-size:23px}.sub{color:#8a93a8;font-size:13px;margin-top:6px}.sub b{color:#22c55e;font-weight:400}
-.pill{background:#1b2436;border-radius:20px;padding:7px 14px;font-size:12px;color:#8a93a8}
-#ticker{display:flex;overflow-x:auto;background:#141a2a;border-block:1px solid #222a3d}
-.tick{padding:13px 22px;border-right:1px solid #222a3d;white-space:nowrap;cursor:pointer}
-.tick small{display:block;color:#8a93a8;font-size:11px}.tick strong{display:block;font-size:16px;margin:5px 0 3px}.tick span{font-size:11px}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all}
+header{padding:32px;background:var(--head);display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+h1{font-size:23px}.sub{color:var(--muted);font-size:13px;margin-top:6px}.sub b{color:var(--ok);font-weight:400}
+.pill{background:var(--pill);border-radius:20px;padding:7px 14px;font-size:12px;color:var(--muted)}
+#ticker{display:flex;overflow-x:auto;background:var(--card);border-block:1px solid var(--line)}
+.tick{padding:13px 22px;border-right:1px solid var(--line);white-space:nowrap;cursor:pointer}
+.tick small{display:block;color:var(--muted);font-size:11px}.tick strong{display:block;font-size:16px;margin:5px 0 3px}.tick span{font-size:11px}
 main{max-width:1440px;margin:auto;padding:8px 24px 100px}
-h2{font-size:12px;letter-spacing:.1em;color:#6b748a;border-bottom:1px solid #222a3d;padding:24px 0 12px;margin-bottom:20px}
+h2{font-size:12px;letter-spacing:.1em;color:var(--dim);border-bottom:1px solid var(--line);padding:24px 0 12px;margin-bottom:20px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:18px}
-.card{background:#141a2a;border:1px solid #222a3d;border-radius:12px;padding:20px;min-width:0;scroll-margin:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;min-width:0;scroll-margin:12px}
 .head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.dot{width:8px;height:8px;border-radius:50%}
 .name{font-weight:600}.val{font-size:21px;font-weight:700}.chg{font-size:12px}
-.meta{font-size:12px;color:#8a93a8;margin:10px 0 14px}
-.up{color:#f87171}.down{color:#60a5fa}.flat{color:#8a93a8}
-button{background:transparent;color:#8a93a8;border:1px solid #2b344a;border-radius:6px;padding:5px 11px;font-size:12px;cursor:pointer}
+.meta{font-size:12px;color:var(--muted);margin:10px 0 14px}
+.up{color:var(--up)}.down{color:var(--down)}.flat{color:var(--muted)}
+button{background:transparent;color:var(--muted);border:1px solid var(--edge);border-radius:6px;padding:5px 11px;font-size:12px;cursor:pointer}
 button.on{background:#3b82f6;border-color:#3b82f6;color:#fff}
 .cmp{margin-left:auto}
 .ranges{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
 .chart{height:200px;position:relative}
-.box{background:#1a2234;border-left:2px solid #2b344a;border-radius:0 6px 6px 0;padding:12px 14px;margin-top:10px;font-size:12.5px;line-height:1.7;color:#8a93a8}
-.box h4{font-size:11px;margin-bottom:6px;color:#5b657c}
+.box{background:var(--box);border-left:2px solid var(--edge);border-radius:0 6px 6px 0;padding:12px 14px;margin-top:10px;font-size:12.5px;line-height:1.7;color:var(--muted)}
+.box h4{font-size:11px;margin-bottom:6px;color:var(--dim)}
 .box.read{border-color:#3b82f6}.box.read h4{color:#3b82f6}
-.box.news{border-color:#f59e0b}.box.news h4{color:#f59e0b}
-.box a{color:#9fb4d9;text-decoration:none}.box li{list-style:none;margin-bottom:5px}
-.empty{color:#6b748a;font-size:13px;padding:40px 0;text-align:center}
-#bar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#1b2436;border:1px solid #3b82f6;border-radius:24px;padding:10px 18px;font-size:13px;display:none;white-space:nowrap}
-dialog{margin:auto;width:min(1000px,94vw);background:#141a2a;color:#e5e9f0;border:1px solid #2b344a;border-radius:12px;padding:22px}
+.box.news{border-color:var(--warn)}.box.news h4{color:var(--warn)}
+.box a{color:var(--link);text-decoration:none}.box li{list-style:none;margin-bottom:5px}
+.empty{color:var(--dim);font-size:13px;padding:40px 0;text-align:center}
+#bar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--pill);border:1px solid #3b82f6;border-radius:24px;padding:10px 18px;font-size:13px;display:none;white-space:nowrap}
+dialog{margin:auto;width:min(1000px,94vw);background:var(--card);color:var(--text);border:1px solid var(--edge);border-radius:12px;padding:22px}
 dialog::backdrop{background:#000a}
-footer{text-align:center;color:#5b657c;font-size:12px;padding:30px}
+footer{text-align:center;color:var(--dim);font-size:12px;padding:30px}
+.by{font-size:13px;color:var(--muted);margin-bottom:10px}
+.side{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 </style>
 </head>
 <body>
 <header>
-  <div><h1>KR&nbsp; 한국 경제 대시보드</h1><div class="sub" id="status">불러오는 중…</div></div>
-  <div class="pill">● 평일 매일 자동 갱신</div>
+  <div><div class="by">만든 이 : 김경락 한겨레 기자</div><h1>KR&nbsp; 한국 경제 대시보드</h1><div class="sub" id="status">불러오는 중…</div></div>
+  <div class="side"><div class="pill">● 평일 매일 자동 갱신</div><button id="theme" type="button"></button></div>
 </header>
 <div id="ticker"></div>
 <main id="main"></main>
@@ -93,9 +98,12 @@ const SECTIONS=[
 ["kospi","코스피","종가 · 일","","price","유가증권시장 전체 흐름을 보여주는 지수입니다."],
 ["kosdaq","코스닥","종가 · 일","","price","기술·성장주 비중이 큰 코스닥시장 지수입니다."]]]];
 const TICKER=["gdp","unemp","cpi","corecpi","baserate","ktb3","usdkrw","exports","kospi","kosdaq"];
-const COLORS=["#14b8a6","#60a5fa","#f59e0b","#f87171","#a78bfa","#fb923c","#34d399","#f472b6"];
+const PALETTE={dark:["#14b8a6","#60a5fa","#f59e0b","#f87171","#a78bfa","#fb923c","#34d399","#f472b6"],
+  light:["#0f766e","#2563eb","#b45309","#dc2626","#7c3aed","#c2410c","#047857","#be185d"]};
+const theme=()=>document.documentElement.dataset.theme==="light"?"light":"dark";
+const cssv=n=>getComputedStyle(document.documentElement).getPropertyValue("--"+n).trim();
 const RANGES=[["1Y",1],["2Y",2],["5Y",5],["10Y",10],["Max",0]];
-const INFO={},charts={},picked=[];
+const INFO={},YEARS={},charts={},picked=[];
 let DATA={},UPDATED="",dlgChart;
 const $=id=>document.getElementById(id);
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
@@ -127,16 +135,17 @@ function slice(p,years){
   const c=new Date(p.at(-1)[0]);c.setFullYear(c.getFullYear()-years);
   const k=c.toISOString().slice(0,10);return p.filter(x=>x[0]>=k);
 }
-function ranges(box,onPick){
+function ranges(box,onPick,cur=5){
   RANGES.forEach(([label,y])=>{
-    const b=el("button",y===5?"on":"",label);
+    const b=el("button",y===cur?"on":"",label);
     b.onclick=()=>{[...box.children].forEach(c=>c.classList.toggle("on",c===b));onPick(y)};
     box.append(b);
   });
 }
-const axis={ticks:{color:"#6b748a",font:{size:11},maxTicksLimit:6},grid:{color:"#1f2739"}};
+const axisOf=()=>({ticks:{color:cssv("dim"),font:{size:11},maxTicksLimit:6},grid:{color:cssv("grid")}});
 function draw(id,years){
-  const {points,freq}=DATA[id],p=slice(points,years),color=INFO[id].color;
+  YEARS[id]=years;
+  const {points,freq}=DATA[id],p=slice(points,years),color=INFO[id].color,axis=axisOf();
   const bar=["jobs","trade","current","gdp","gdpyoy","iip","retail","facility"].includes(id)&&p.length<=130;
   charts[id]?.destroy();
   charts[id]=new Chart($("c-"+id),{type:bar?"bar":"line",
@@ -155,7 +164,7 @@ function card(id){
   const cmp=el("button","cmp","⊕ 비교");cmp.dataset.id=id;cmp.onclick=()=>pick(id);
   head.append(val,el("span","chg "+ch.cls,ch.text),cmp);
   c.append(el("div","meta",`${desc} · ${when(date,m.freq)}${m.stale?" · ⚠ 갱신 실패, 이전 자료":m.fetched&&m.fetched!==UPDATED?` · ${m.fetched} 수집`:""}`));
-  const r=el("div","ranges");ranges(r,y=>draw(id,y));c.append(r);
+  const r=el("div","ranges");ranges(r,y=>draw(id,y),YEARS[id]??5);c.append(r);
   const box=el("div","chart"),cv=el("canvas");cv.id="c-"+id;cv.setAttribute("role","img");cv.setAttribute("aria-label",name+" 추이 그래프");box.append(cv);c.append(box);
   const d=el("div","box");d.append(el("h4","","정의"),el("p","",def));c.append(d);
   const last=m.points.slice(-({D:250,M:12,Q:4}[m.freq])).map(x=>x[1]);
@@ -190,21 +199,22 @@ function overlay(ids,years){
   const end=Math.max(...ids.map(i=>Date.parse(DATA[i].points.at(-1)[0])));
   const first=Math.max(...ids.map(i=>Date.parse(DATA[i].points[0][0]))); // 두 자료가 모두 있는 구간부터
   let start=first;if(years){const c=new Date(end);c.setFullYear(c.getFullYear()-years);start=Math.max(first,+c)}
+  const axis=axisOf(),two=theme()==="light"?["#2563eb","#c2410c"]:["#3b82f6","#f59e0b"];
   const ym=t=>{const d=new Date(t);return `${d.getUTCFullYear()}.${d.getUTCMonth()+1}`};
   dlgChart?.destroy();
   dlgChart=new Chart($("dlgCanvas"),{type:"line",
-    data:{datasets:ids.map((id,n)=>({label:INFO[id][1],yAxisID:n?"y1":"y",borderColor:n?"#f59e0b":"#3b82f6",backgroundColor:n?"#f59e0b":"#3b82f6",borderWidth:1.7,pointRadius:0,
+    data:{datasets:ids.map((id,n)=>({label:INFO[id][1],yAxisID:n?"y1":"y",borderColor:two[n],backgroundColor:two[n],borderWidth:1.7,pointRadius:0,
       data:DATA[id].points.map(p=>({x:Date.parse(p[0]),y:p[1]})).filter(p=>p.x>=start)}))},
     options:{maintainAspectRatio:false,animation:false,interaction:{mode:"nearest",axis:"x",intersect:false},
-      plugins:{legend:{labels:{color:"#c5ccda"}},tooltip:{callbacks:{title:i=>when(new Date(i[0].parsed.x).toISOString().slice(0,10),DATA[ids[i[0].datasetIndex]].freq),label:c=>`${c.dataset.label}: ${fmt(ids[c.datasetIndex],c.parsed.y)}`}}},
-      scales:{x:{type:"linear",min:start,max:end,ticks:{color:"#6b748a",maxTicksLimit:8,callback:ym},grid:{display:false}},
+      plugins:{legend:{labels:{color:cssv("text")}},tooltip:{callbacks:{title:i=>when(new Date(i[0].parsed.x).toISOString().slice(0,10),DATA[ids[i[0].datasetIndex]].freq),label:c=>`${c.dataset.label}: ${fmt(ids[c.datasetIndex],c.parsed.y)}`}}},
+      scales:{x:{type:"linear",min:start,max:end,ticks:{color:cssv("dim"),maxTicksLimit:8,callback:ym},grid:{display:false}},
         y:axis,y1:{...axis,position:"right",grid:{display:false}}}}});
 }
 $("dlgClose").onclick=()=>$("dlg").close();
 $("dlg").addEventListener("close",()=>[...picked].forEach(pick));
 
 let n=0;
-SECTIONS.forEach(([,list])=>list.forEach(a=>{INFO[a[0]]=a;a.color=COLORS[n++%COLORS.length]}));
+SECTIONS.forEach(([,list])=>list.forEach(a=>{INFO[a[0]]=a;a.no=n++}));
 const embedded=$("embedded").textContent.trim();
 (embedded?Promise.resolve(embedded).then(JSON.parse):fetch("data.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw 0;return r.json()})).then(j=>{
   DATA=j.metrics;UPDATED=j.updated.slice(0,10);
@@ -212,19 +222,33 @@ const embedded=$("embedded").textContent.trim();
   Object.keys(DATA).forEach(i=>{if(!DATA[i].points?.length)delete DATA[i]});
   const s=$("status");s.textContent=`${n}개 핵심 지표 · `;
   s.append(el("b","",`${have.filter(i=>!DATA[i].stale).length}/${n} 갱신 · ${j.updated.slice(0,16).replace("T"," ")} KST`));
-}).catch(()=>{$("status").textContent="data.json 이 없습니다. README의 안내에 따라 데이터 갱신을 먼저 실행하세요."}).finally(()=>{
+}).catch(()=>{$("status").textContent="data.json 이 없습니다. README의 안내에 따라 데이터 갱신을 먼저 실행하세요."}).finally(render);
+
+function render(){
+  const pal=PALETTE[theme()];
+  Object.values(INFO).forEach(a=>a.color=pal[a.no%pal.length]);
+  $("theme").textContent=theme()==="light"?"🌙 다크 모드":"☀️ 라이트 모드";
+  Object.keys(charts).forEach(id=>{charts[id].destroy();delete charts[id]});
+  $("main").replaceChildren();$("ticker").replaceChildren();
   SECTIONS.forEach(([title,list])=>{
     const g=el("div","grid");$("main").append(el("h2","",title),g);
     list.forEach(a=>g.append(card(a[0])));
   });
-  Object.keys(DATA).forEach(id=>{if(INFO[id])draw(id,5)});
+  Object.keys(DATA).forEach(id=>{if(INFO[id])draw(id,YEARS[id]??5)});
+  document.querySelectorAll(".cmp[data-id]").forEach(b=>b.classList.toggle("on",picked.includes(b.dataset.id)));
   TICKER.filter(i=>DATA[i]).forEach(id=>{
     const m=DATA[id],ch=change(id),t=el("div","tick");
     t.append(el("small","",INFO[id][1]),el("strong","",fmt(id,m.points.at(-1)[1])),el("span",ch.cls,when(m.points.at(-1)[0],m.freq)+" · "+ch.text));
     t.onclick=()=>$("card-"+id).scrollIntoView({behavior:"smooth"});
     $("ticker").append(t);
   });
-});
+}
+$("theme").onclick=()=>{
+  const next=theme()==="light"?"dark":"light",y=scrollY;
+  document.documentElement.dataset.theme=next;
+  try{localStorage.setItem("theme",next)}catch(e){}
+  render();scrollTo(0,y);
+};
 </script>
 </body>
 </html>
