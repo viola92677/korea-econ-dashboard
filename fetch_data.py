@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """ECOS(한국은행) + KOSIS(국가데이터처) 데이터를 받아 data.json 생성. 표준 라이브러리만 사용."""
-import json, os, re, sys, time, datetime as dt, urllib.parse, urllib.request
+import json, os, sys, time, datetime as dt, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
 
@@ -11,16 +11,16 @@ KST = dt.timezone(dt.timedelta(hours=9))
 TODAY = dt.datetime.now(KST).date()
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data.json")
 
-def http(url, tries=3):
+def http(url, tries=3, timeout=60):
     for i in range(tries):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-            with urllib.request.urlopen(req, timeout=60) as r:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
                 return r.read()
         except Exception as e:
             if i == tries - 1:
                 # 로그에 API 키가 남지 않도록 URL은 출력하지 않는다
-                raise RuntimeError(f"요청 실패: {type(e).__name__}") from None
+                raise RuntimeError(f"요청 실패: {type(e).__name__} {getattr(e, 'reason', '')}") from None
             time.sleep(2 * (i + 1))
 
 def iso(t):
@@ -51,39 +51,26 @@ def ecos(stat, cycle, *items):
     return sorted(pts.items())
 
 # ---------- KOSIS ----------
-def kosis(org, tbl, match):
-    """match(labels) 가 참인 행만 사용. 분류 차원 수는 표마다 달라 1~4를 차례로 시도."""
-    pts, levels = {}, None
-    for y in range(max(START_YEAR, 2011), TODAY.year + 1, 2):   # 4만 셀 제한 때문에 2년씩
-        last = None
-        for n in ([levels] if levels else [1, 2, 3, 4]):
-            q = {"method": "getList", "apiKey": KOSIS_KEY, "orgId": org, "tblId": tbl, "itmId": "ALL",
-                 "format": "json", "jsonVD": "Y", "prdSe": "M",
-                 "startPrdDe": f"{y}01", "endPrdDe": f"{y + 1}12"}
-            q.update({f"objL{i}": "ALL" for i in range(1, n + 1)})
-            d = json.loads(http("https://kosis.kr/openapi/Param/statisticsParameterData.do?" + urllib.parse.urlencode(q)))
-            if isinstance(d, list):
-                levels = n
-                break
-            last = d
-        else:
-            if last and str(last.get("err")) == "30":   # 해당 기간 자료 없음
-                continue
-            raise RuntimeError(f"KOSIS {tbl}: {last.get('err')} {last.get('errMsg')}")
-        for r in d:
-            labels = [re.sub(r"\s", "", str(r.get(k, ""))) for k in ("C1_NM", "C2_NM", "C3_NM", "C4_NM", "ITM_NM")]
-            if not match(labels):
-                continue
-            try:
-                v = float(str(r["DT"]).replace(",", ""))
-            except ValueError:
-                continue
-            k = iso(r["PRD_DE"])
-            if k in pts and pts[k] != v:
-                raise RuntimeError(f"KOSIS {tbl}: 같은 시점에 값이 둘 이상 — 필터 확인 필요")
-            pts[k] = v
-    if not pts:
-        raise RuntimeError(f"KOSIS {tbl}: 조건에 맞는 자료 없음")
+def kosis(org, tbl, item, *codes):
+    """필요한 항목·분류 코드만 지정해 요청한다 (응답이 작고 빠르다)."""
+    q = {"method": "getList", "apiKey": KOSIS_KEY, "orgId": org, "tblId": tbl, "itmId": item,
+         "format": "json", "jsonVD": "Y", "prdSe": "M",
+         "startPrdDe": f"{START_YEAR}01", "endPrdDe": f"{TODAY.year}12"}
+    q.update({f"objL{i}": c for i, c in enumerate(codes, 1)})
+    d = json.loads(http("https://kosis.kr/openapi/Param/statisticsParameterData.do?" + urllib.parse.urlencode(q),
+                        tries=4, timeout=20))
+    if not isinstance(d, list):
+        raise RuntimeError(f"KOSIS {tbl}: {d.get('err')} {d.get('errMsg')}")
+    pts = {}
+    for r in d:
+        try:
+            v = float(str(r["DT"]).replace(",", ""))
+        except (KeyError, ValueError):
+            continue
+        k = iso(r["PRD_DE"])
+        if pts.get(k, v) != v:
+            raise RuntimeError(f"KOSIS {tbl}: 같은 시점에 값이 둘 이상")
+        pts[k] = v
     return sorted(pts.items())
 
 # ---------- 변환 ----------
@@ -115,7 +102,7 @@ def trade_balance():
 SERIES = [
  ("gdp",     lambda: ecos("200Y102", "Q", "10111"), "Q", "한국 GDP 성장률"),
  ("unemp",   lambda: ecos("901Y027", "M", "I61BC", "I28B"), "M", "실업률 고용동향"),
- ("youth",   lambda: kosis("101", "DT_1DA7102S", lambda l: "계" in l and "15-29세" in l), "M", "청년실업률"),
+ ("youth",   lambda: kosis("101", "DT_1DA7102S", "T80", "0", "75"), "M", "청년실업률"),
  ("jobs",    lambda: diff(12)(ecos("901Y027", "M", "I61BA", "I28A")), "M", "취업자 증가 고용동향"),
  ("cpi",     lambda: pct(12)(ecos("901Y009", "M", "0")), "M", "소비자물가"),
  ("corecpi", lambda: pct(12)(ecos("901Y010", "M", "DB")), "M", "근원물가"),
@@ -131,7 +118,8 @@ SERIES = [
  ("exports", lambda: pct(12)(ecos("901Y118", "M", "T002")), "M", "수출 동향"),
  ("trade",   trade_balance, "M", "무역수지"),
  ("current", lambda: scale(100)(ecos("301Y013", "M", "000000")), "M", "경상수지"),
- ("housing", lambda: kosis("116", "DT_MLTM_5386", lambda l: l.count("총계") >= 1 and "전국" in l), "M", "주택 착공"),
+ ("housing", lambda: kosis("116", "DT_MLTM_5386", "13103766971T1",
+                              "13102766971A.0001", "13102766971B.0001", "13102766971C.0001"), "M", "주택 착공"),
  ("credit",  lambda: scale(1000)(ecos("151Y001", "Q", "1000000")), "Q", "가계신용 가계부채"),
  ("ccsi",    lambda: ecos("511Y002", "M", "FME", "99988"), "M", "소비자심리지수"),
  ("cbsi",    lambda: ecos("512Y013", "M", "99988", "AX"), "M", "기업심리지수"),
